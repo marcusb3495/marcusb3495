@@ -283,6 +283,16 @@ a {
   gap: 20px;
 }
 
+@media (max-width: 560px) {
+  .modal {
+    grid-template-columns: 1fr;
+  }
+
+  .modal .cover {
+    max-width: 180px;
+  }
+}
+
 .modal .cover {
   width: 100%;
   aspect-ratio: 3 / 4;
@@ -365,7 +375,13 @@ a {
 .close-btn {
   position: sticky;
   top: 0;
-  float: right;
+  z-index: 1;
+  /* A grid item of .modal: give it its own full-width row and shrink it to
+     the glyph, or it stretches over a cell and swallows clicks on the
+     action buttons underneath. */
+  grid-column: 1 / -1;
+  justify-self: end;
+  align-self: start;
   background: none;
   border: none;
   color: var(--text-dim);
