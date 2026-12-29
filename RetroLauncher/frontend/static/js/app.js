@@ -8,6 +8,8 @@
     activeGame: null,
   };
 
+  const RETURN_KEY = "retrolauncher-return";
+
   const el = (id) => document.getElementById(id);
 
   function toast(message) {
@@ -79,7 +81,7 @@
     state.favoritesOnly = false;
     el("content-title").textContent = name;
     setActiveNav(document.querySelector(`.nav-item[data-platform-id="${id}"]`));
-    loadGames();
+    return loadGames();
   }
 
   function selectAllGames() {
@@ -87,7 +89,7 @@
     state.favoritesOnly = false;
     el("content-title").textContent = "All Games";
     setActiveNav(document.querySelector('.nav-item[data-platform-id=""]'));
-    loadGames();
+    return loadGames();
   }
 
   function selectFavorites() {
@@ -95,7 +97,23 @@
     state.favoritesOnly = true;
     el("content-title").textContent = "★ Favorites";
     setActiveNav(document.querySelector(".nav-item[data-favorites]"));
-    loadGames();
+    return loadGames();
+  }
+
+  function openNavItem(item) {
+    if (item.dataset.favorites) return selectFavorites();
+    const platform = state.platforms.find((p) => String(p.id) === item.dataset.platformId);
+    return platform ? selectPlatform(platform.id, platform.name) : selectAllGames();
+  }
+
+  async function restoreView() {
+    const saved = JSON.parse(sessionStorage.getItem(RETURN_KEY) || "null") || {};
+    sessionStorage.removeItem(RETURN_KEY);
+    const platform = state.platforms.find((p) => p.id === saved.platformId);
+    if (saved.favoritesOnly) await selectFavorites();
+    else if (platform) await selectPlatform(platform.id, platform.name);
+    else await loadGames();
+    focusCard(saved.gameId);
   }
 
   // ---------------- Games grid ----------------
@@ -106,8 +124,21 @@
     if (state.favoritesOnly) params.set("favorite", "true");
     if (state.search) params.set("search", state.search);
 
-    state.games = await api(`/api/games?${params.toString()}`);
+    const request = ++loadGames._latest;
+    const games = await api(`/api/games?${params.toString()}`);
+    if (request !== loadGames._latest) return; // a newer selection superseded this
+    state.games = games;
     renderGrid();
+  }
+
+  loadGames._latest = 0;
+
+  function focusCard(gameId) {
+    const card =
+      (gameId && document.querySelector(`.card[data-game-id="${gameId}"]`)) ||
+      document.querySelector(".card");
+    if (card) window.RetroNav.setFocus(card);
+    else window.RetroNav.ensureInitialFocus();
   }
 
   function escapeHtml(str) {
@@ -171,9 +202,10 @@
   }
 
   function closeModal() {
+    const gameId = state.activeGame && state.activeGame.id;
     el("modal-backdrop").hidden = true;
     state.activeGame = null;
-    window.RetroNav.ensureInitialFocus();
+    focusCard(gameId);
   }
 
   function platformName(id) {
@@ -183,6 +215,15 @@
 
   function playInBrowser() {
     if (!state.activeGame) return;
+    // Lets the library reopen at this game after exiting the emulator.
+    sessionStorage.setItem(
+      RETURN_KEY,
+      JSON.stringify({
+        gameId: state.activeGame.id,
+        platformId: state.platformId,
+        favoritesOnly: state.favoritesOnly,
+      })
+    );
     window.location.href = `/play.html?game=${state.activeGame.id}`;
   }
 
@@ -272,6 +313,17 @@
 
     window.RetroNav.onBack = () => {
       if (!el("modal-backdrop").hidden) closeModal();
+      else window.RetroNav.setFocus(document.querySelector(".nav-item.active"));
+    };
+
+    window.RetroNav.onCycle = async (step) => {
+      if (!el("modal-backdrop").hidden) return;
+      const items = Array.from(document.querySelectorAll(".sidebar .nav-item[data-nav]"));
+      const current = items.findIndex((n) => n.classList.contains("active"));
+      const next = items[(current + step + items.length) % items.length];
+      next.scrollIntoView({ block: "nearest" });
+      await openNavItem(next);
+      focusCard();
     };
 
     let searchTimer;
@@ -284,8 +336,7 @@
     });
 
     loadPlatforms()
-      .then(loadGames)
-      .then(() => window.RetroNav.ensureInitialFocus());
+      .then(restoreView);
   }
 
   document.addEventListener("DOMContentLoaded", init);

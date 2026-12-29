@@ -6,6 +6,7 @@ import subprocess
 from sqlalchemy.orm import Session
 
 from . import models
+from .exit_hotkey import watch_for_exit
 
 _ROM_PLACEHOLDER = "{rom}"
 
@@ -41,6 +42,8 @@ def launch_game(db: Session, game: models.Game, emulator: models.Emulator) -> in
         process = subprocess.Popen(cmd)
     except OSError as exc:
         raise LaunchError(f"Failed to launch emulator: {exc}") from exc
+
+    watch_for_exit(process)
 
     game.play_count = (game.play_count or 0) + 1
     game.last_played = datetime.datetime.utcnow()

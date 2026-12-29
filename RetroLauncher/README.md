@@ -28,7 +28,10 @@ Features:
   implementing `MetadataProvider`.
 - **Gamepad navigation** — a 10-foot UI navigable entirely with a connected
   gamepad (via the browser Gamepad API) or keyboard arrow keys, with visible
-  focus highlighting and A/B (confirm/back) mapped to launch and close.
+  focus highlighting. A selects, B goes back, LB/RB switch console.
+- **Exit hotkey** — hold **Select + Start** for about a second to quit a game
+  and return to the library (or hold **Esc** when playing in the browser).
+  For native emulators this works on Windows with XInput (Xbox-style) pads.
 
 ## Project layout
 

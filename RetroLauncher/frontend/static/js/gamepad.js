@@ -1,7 +1,7 @@
 // Spatial (grid-aware) focus navigation shared by keyboard and gamepad input,
 // plus a Gamepad API poll loop that drives the same navigation functions.
 (function () {
-  const FOCUSABLE_SELECTOR = ".card, .nav-item, .btn, input, [data-nav]";
+  const FOCUSABLE_SELECTOR = ".card, .nav-item, .btn, input, select, [data-nav]";
   const FOCUS_CLASS = "gamepad-focus";
 
   function isVisible(el) {
@@ -57,8 +57,15 @@
     let best = null;
     let bestScore = Infinity;
 
+    const vertical = direction === "up" || direction === "down";
+    const sidebar = current.closest(".sidebar");
+
     for (const el of items) {
       if (el === current) continue;
+      // Up/down stays within the sidebar or the page; left/right crosses over
+      // (the sidebar is a single column, so sideways always leaves it).
+      const sameSide = el.closest(".sidebar") === sidebar;
+      if (vertical ? !sameSide : sidebar && sameSide) continue;
       const rect = el.getBoundingClientRect();
       const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       const dx = center.x - fromCenter.x;
@@ -98,7 +105,14 @@
 
   function activate() {
     const el = currentFocused();
-    if (el) el.click();
+    if (!el) return;
+    if (el.tagName === "SELECT") {
+      // Scripts can't open a dropdown from a controller press - step through it.
+      el.selectedIndex = (el.selectedIndex + 1) % el.options.length;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return;
+    }
+    el.click();
   }
 
   function ensureInitialFocus() {
@@ -115,6 +129,7 @@
     getFocusable,
     ensureInitialFocus,
     onBack: null, // app.js assigns a handler (e.g. close modal)
+    onCycle: null, // called with -1/1 for the left/right shoulder buttons
   };
   window.RetroNav = RetroNav;
 
@@ -153,6 +168,8 @@
         moveFocus("right");
         break;
       case "Enter":
+        // Otherwise the browser also clicks a focused button: two clicks.
+        e.preventDefault();
         activate();
         break;
       case "Escape":
@@ -163,21 +180,23 @@
 
   // ---------------- Gamepad API poll loop ----------------
 
-  const AXIS_DEADZONE = 0.5;
   const REPEAT_DELAY_MS = 380; // delay before a held direction starts repeating
   const REPEAT_RATE_MS = 150;
+  const CARRY_OVER_MS = 700;
 
-  const BUTTON_A = 0;
-  const BUTTON_B = 1;
-  const DPAD_UP = 12;
-  const DPAD_DOWN = 13;
-  const DPAD_LEFT = 14;
-  const DPAD_RIGHT = 15;
+  const Pads = window.RetroPads;
+  const BUTTON_ACTIONS = [
+    [Pads.A, activate],
+    [Pads.B, () => RetroNav.onBack && RetroNav.onBack()],
+    [Pads.LB, () => RetroNav.onCycle && RetroNav.onCycle(-1)],
+    [Pads.RB, () => RetroNav.onCycle && RetroNav.onCycle(1)],
+  ];
 
   let lastDirection = null;
   let lastDirectionAt = 0;
-  let prevButtons = {};
+  let prevButtons = null; // null until the first reading
   let connected = false;
+  let arrivedAt = performance.now();
 
   function setConnected(isConnected) {
     if (isConnected === connected) return;
@@ -188,61 +207,46 @@
     if (label) label.textContent = isConnected ? "Controller connected" : "No controller";
   }
 
-  function readDirection(gp) {
-    if (gp.buttons[DPAD_UP] && gp.buttons[DPAD_UP].pressed) return "up";
-    if (gp.buttons[DPAD_DOWN] && gp.buttons[DPAD_DOWN].pressed) return "down";
-    if (gp.buttons[DPAD_LEFT] && gp.buttons[DPAD_LEFT].pressed) return "left";
-    if (gp.buttons[DPAD_RIGHT] && gp.buttons[DPAD_RIGHT].pressed) return "right";
-
-    const x = gp.axes[0] || 0;
-    const y = gp.axes[1] || 0;
-    if (Math.abs(y) > Math.abs(x)) {
-      if (y < -AXIS_DEADZONE) return "up";
-      if (y > AXIS_DEADZONE) return "down";
-    } else {
-      if (x < -AXIS_DEADZONE) return "left";
-      if (x > AXIS_DEADZONE) return "right";
-    }
-    return null;
-  }
-
   function pollGamepads() {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const gp = pads && pads[0];
+    requestAnimationFrame(pollGamepads);
 
-    setConnected(!!gp);
+    const pads = Pads.read();
+    setConnected(pads.length > 0);
 
-    if (gp) {
-      const now = performance.now();
-      const direction = readDirection(gp);
-
-      if (direction) {
-        if (direction !== lastDirection) {
-          moveFocus(direction);
-          lastDirection = direction;
-          lastDirectionAt = now;
-        } else if (now - lastDirectionAt > REPEAT_DELAY_MS) {
-          moveFocus(direction);
-          lastDirectionAt = now - REPEAT_DELAY_MS + REPEAT_RATE_MS;
-        }
-      } else {
-        lastDirection = null;
-      }
-
-      const aPressed = gp.buttons[BUTTON_A] && gp.buttons[BUTTON_A].pressed;
-      if (aPressed && !prevButtons[BUTTON_A]) activate();
-      prevButtons[BUTTON_A] = aPressed;
-
-      const bPressed = gp.buttons[BUTTON_B] && gp.buttons[BUTTON_B].pressed;
-      if (bPressed && !prevButtons[BUTTON_B] && RetroNav.onBack) RetroNav.onBack();
-      prevButtons[BUTTON_B] = bPressed;
+    // Browsers keep reporting the pad while another window (such as a native
+    // emulator) is in front - playing there must not drive the launcher.
+    if (!pads.length || !document.hasFocus()) {
+      prevButtons = null;
+      lastDirection = null;
+      return;
     }
 
-    requestAnimationFrame(pollGamepads);
+    const now = performance.now();
+    const direction = Pads.direction(pads);
+    if (!direction) {
+      lastDirection = null;
+    } else if (direction !== lastDirection) {
+      moveFocus(direction);
+      lastDirection = direction;
+      lastDirectionAt = now;
+    } else if (now - lastDirectionAt > REPEAT_DELAY_MS) {
+      moveFocus(direction);
+      lastDirectionAt = now - REPEAT_DELAY_MS + REPEAT_RATE_MS;
+    }
+
+    const buttons = BUTTON_ACTIONS.map(([button]) => Pads.pressed(pads, button));
+    // A button already down just after arriving here was pressed on the previous
+    // page (or in another window), so ignore it until released. Later than that
+    // it's a real press: browsers hide the pad until its first button press.
+    const carriedOver = now - arrivedAt < CARRY_OVER_MS;
+    const before = prevButtons || (carriedOver ? buttons : []);
+    prevButtons = buttons;
+    BUTTON_ACTIONS.forEach(([, action], i) => {
+      if (buttons[i] && !before[i]) action();
+    });
   }
 
-  window.addEventListener("gamepadconnected", () => setConnected(true));
-  window.addEventListener("gamepaddisconnected", () => setConnected(false));
+  window.addEventListener("focus", () => (arrivedAt = performance.now()));
 
   requestAnimationFrame(pollGamepads);
 })();

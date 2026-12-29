@@ -26,6 +26,12 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .exit-hint {
+      margin-left: auto;
+      color: var(--text-dim);
+      font-size: 13px;
+      white-space: nowrap;
+    }
     .tap-hint {
       position: fixed;
       top: 49px;
@@ -66,8 +72,9 @@
 </head>
 <body>
   <div class="play-topbar">
-    <button class="btn" onclick="window.location.href='/'">← Back to Library</button>
+    <button class="btn" id="play-back">← Back to Library</button>
     <h2 id="play-title">Loading...</h2>
+    <span class="exit-hint">Hold Select + Start (or Esc) to exit</span>
   </div>
   <div id="tap-hint" class="tap-hint">
     If the screen looks grey or shows "paused", tap/click it once to start - some browsers
@@ -77,6 +84,7 @@
   <div id="game"></div>
   <div id="play-message" class="play-message" hidden></div>
 
+  <script src="/static/js/pads.js"></script>
   <script src="/static/js/play.js"></script>
 </body>
 </html>
