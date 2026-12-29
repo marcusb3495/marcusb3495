@@ -16,10 +16,12 @@
     ? navigator.getGamepads.bind(navigator)
     : () => [];
 
+  function readAll() {
+    return Array.from(getGamepads()).filter((gp) => gp && gp.connected);
+  }
+
   function read() {
-    const all = Array.from(getGamepads()).filter(
-      (gp) => gp && gp.connected
-    );
+    const all = readAll();
     // Odd devices (some keyboards, wheels) also show up as gamepads, with axes
     // that never centre - ignore those whenever a recognised pad is present.
     const standard = all.filter((gp) => gp.mapping === "standard");
@@ -73,8 +75,62 @@
       }));
   }
 
+  // ---------------- Exit buttons ----------------
+  // Kept per browser, not on the server: the same controller can report
+  // different button numbers on another computer.
+
+  const EXIT_KEY = "retrolauncher-exit-buttons";
+  const DEFAULT_EXIT = [8, 9]; // Select + Start on a recognised controller
+  const BUTTON_NAMES = [
+    "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Select", "Start",
+    "Left stick", "Right stick", "Up", "Down", "Left", "Right", "Home",
+  ];
+
+  function heldButtons(gp) {
+    return gp.buttons.flatMap((b, i) => (b.pressed || b.value > 0.5 ? [i] : []));
+  }
+
+  function exitButtons() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(EXIT_KEY));
+      if (Array.isArray(saved.buttons) && saved.buttons.length >= 2) return saved;
+    } catch (_) {
+      /* nothing usable saved */
+    }
+    return { buttons: DEFAULT_EXIT, label: "Select + Start" };
+  }
+
+  function setExitButtons(gp, buttons) {
+    localStorage.setItem(EXIT_KEY, JSON.stringify({ buttons, label: describe(gp, buttons) }));
+  }
+
+  function resetExitButtons() {
+    localStorage.removeItem(EXIT_KEY);
+  }
+
+  function describe(gp, buttons) {
+    const name = (i) => (gp.mapping === "standard" && BUTTON_NAMES[i]) || `Button ${i + 1}`;
+    return buttons.map(name).join(" + ");
+  }
+
+  // Checks every controller, including ones navigation ignores.
+  function exitHeld() {
+    const { buttons } = exitButtons();
+    return readAll().some((gp) => {
+      const held = heldButtons(gp);
+      return buttons.every((b) => held.includes(b));
+    });
+  }
+
   window.RetroPads = {
     read,
+    readAll,
+    heldButtons,
+    describe,
+    exitButtons,
+    setExitButtons,
+    resetExitButtons,
+    exitHeld,
     pressed,
     direction,
     renumberForEmulator,
@@ -82,7 +138,5 @@
     B: 1,
     LB: 4,
     RB: 5,
-    SELECT: 8,
-    START: 9,
   };
 })();

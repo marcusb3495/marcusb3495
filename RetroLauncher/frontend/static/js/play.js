@@ -178,7 +178,7 @@
 
   // ---------------- Exit ----------------
 
-  const EXIT_HOLD_MS = 800; // long enough that games using Select+Start don't trip it
+  const EXIT_HOLD_MS = 800; // long enough that games using the same buttons don't trip it
 
   let exiting = false;
 
@@ -190,6 +190,9 @@
   }
 
   function initExitHotkey() {
+    document.getElementById("exit-hint").textContent =
+      `Hold ${window.RetroPads.exitButtons().label} (or Esc) to exit`;
+
     let escHeld = false;
     let heldSince = null;
     // Capture phase, so the emulator can't swallow the key first.
@@ -199,11 +202,7 @@
 
     // A timer rather than requestAnimationFrame: a busy emulator can starve frames.
     setInterval(() => {
-      const pads = window.RetroPads.read();
-      const combo =
-        document.hasFocus() &&
-        window.RetroPads.pressed(pads, window.RetroPads.SELECT) &&
-        window.RetroPads.pressed(pads, window.RetroPads.START);
+      const combo = document.hasFocus() && window.RetroPads.exitHeld();
       if (!combo && !escHeld) heldSince = null;
       else if (heldSince === null) heldSince = performance.now();
       else if (performance.now() - heldSince >= EXIT_HOLD_MS) exitGame();

@@ -337,7 +337,81 @@
     }
   });
 
+  // ---------------- Controller ----------------
+
+  const LEARN_HOLD_MS = 1000;
+  const LEARN_TIMEOUT_MS = 15000;
+
+  function initController() {
+    const Pads = window.RetroPads;
+    const learnBtn = el("exit-learn");
+    let learning = null; // { until, released, buttons, since } while listening
+
+    const showExitButtons = () => (el("exit-buttons").textContent = Pads.exitButtons().label);
+
+    function stopLearning() {
+      learning = null;
+      window.RetroNav.paused = false;
+      learnBtn.textContent = "Set Exit Buttons";
+      showExitButtons();
+    }
+
+    function learn(pads) {
+      const now = performance.now();
+      if (now > learning.until) {
+        stopLearning();
+        toast("No buttons detected - nothing changed");
+        return;
+      }
+      const pad = pads.find((gp) => Pads.heldButtons(gp).length > 0);
+      const buttons = pad ? Pads.heldButtons(pad) : [];
+      // The press that started this has to be let go of first.
+      if (!learning.released) {
+        learning.released = !pad;
+        return;
+      }
+      if (buttons.join() !== learning.buttons.join()) {
+        learning.buttons = buttons;
+        learning.since = now;
+      } else if (buttons.length >= 2 && now - learning.since >= LEARN_HOLD_MS) {
+        Pads.setExitButtons(pad, buttons);
+        stopLearning();
+        toast(`Exit buttons set to ${Pads.exitButtons().label}`);
+      }
+    }
+
+    learnBtn.addEventListener("click", () => {
+      learning = {
+        until: performance.now() + LEARN_TIMEOUT_MS,
+        released: false,
+        buttons: [],
+        since: 0,
+      };
+      window.RetroNav.paused = true;
+      learnBtn.textContent = "Hold two or more buttons together...";
+    });
+    el("exit-reset").addEventListener("click", () => {
+      Pads.resetExitButtons();
+      stopLearning();
+    });
+
+    setInterval(() => {
+      const pads = Pads.readAll();
+      el("pad-status").textContent = pads.length
+        ? pads
+            .map((gp) => {
+              const held = Pads.heldButtons(gp);
+              return `${gp.id}: ${held.length ? Pads.describe(gp, held) : "no buttons pressed"}`;
+            })
+            .join(" | ")
+        : "No controller found - press any button on it.";
+      if (learning) learn(pads);
+    }, 50);
+    showExitButtons();
+  }
+
   function init() {
+    initController();
     window.RetroNav.onBack = () => (window.location.href = "/");
     loadPlatforms();
     loadSettings();

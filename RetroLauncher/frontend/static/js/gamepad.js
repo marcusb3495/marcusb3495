@@ -129,6 +129,7 @@
     getFocusable,
     ensureInitialFocus,
     onBack: null, // app.js assigns a handler (e.g. close modal)
+    paused: false, // set while Settings is listening for button presses
     onCycle: null, // called with -1/1 for the left/right shoulder buttons
   };
   window.RetroNav = RetroNav;
@@ -215,7 +216,8 @@
 
     // Browsers keep reporting the pad while another window (such as a native
     // emulator) is in front - playing there must not drive the launcher.
-    if (!pads.length || !document.hasFocus()) {
+    if (!pads.length || !document.hasFocus() || RetroNav.paused) {
+      if (RetroNav.paused) arrivedAt = performance.now();
       prevButtons = null;
       lastDirection = null;
       return;

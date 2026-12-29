@@ -31,6 +31,7 @@ Features:
   focus highlighting. A selects, B goes back, LB/RB switch console.
 - **Exit hotkey** — hold **Select + Start** for about a second to quit a game
   and return to the library (or hold **Esc** when playing in the browser).
+  Settings → Controller can learn different buttons for browser games.
   For native emulators this works on Windows with XInput (Xbox-style) pads.
 
 ## Project layout
