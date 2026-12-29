@@ -14,6 +14,24 @@ _WHITESPACE_RE = re.compile(r"\s+")
 _LEADING_ARTICLES = ("the ", "a ", "an ")
 
 
+_WESTERN_REGIONS = {"USA", "Europe", "World", "United Kingdom", "Australia", "Canada"}
+_ENGLISH_PATCH_RE = re.compile(r"[\[(]T[-+]?En", re.IGNORECASE)
+
+
+def is_japanese(filename: str) -> bool:
+    """Whether the name marks a Japan-only release, e.g. "(Japan)" or "(J)".
+
+    "(Japan, USA)" isn't one, and neither is a fan translation into English.
+    """
+    if _ENGLISH_PATCH_RE.search(filename):
+        return False
+    for tag in _PAREN_TAG_RE.findall(filename):
+        regions = set(tag[1:-1].split(", "))
+        if regions & {"Japan", "J"}:
+            return not regions & _WESTERN_REGIONS
+    return False
+
+
 def clean_title(filename: str) -> str:
     name = os.path.splitext(filename)[0]
     name = _BRACKET_TAG_RE.sub("", name)
@@ -63,6 +81,7 @@ def scan_platform(db: Session, platform: models.Platform) -> dict:
             title=title,
             sort_title=sort_title(title),
             rom_path=rom_path,
+            japanese=is_japanese(os.path.basename(rom_path)),
         )
         db.add(game)
         added += 1

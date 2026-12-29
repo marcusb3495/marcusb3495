@@ -33,6 +33,8 @@ Features:
   against the [No-Intro](https://no-intro.org) list of known releases (USA and
   Europe, in English) and shows what you have, what's missing, and which files
   are altered or Japanese. NES only so far; it never changes your files.
+- **Hide Japanese games** — on by default (Settings → Library). Uses the region
+  in the file name, corrected by file contents after a collection check.
 - **Exit hotkey** — hold **Select + Start** for about a second to quit a game
   and return to the library (or hold **Esc** when playing in the browser).
   Settings → Controller can learn different buttons for browser games.

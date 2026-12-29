@@ -303,6 +303,8 @@
     const settings = await api("/api/settings");
     const byKey = Object.fromEntries(settings.map((s) => [s.key, s.value]));
 
+    el("hide-japanese").checked = byKey.hide_japanese !== "0"; // on unless turned off
+
     if (byKey.metadata_provider) el("s-provider").value = byKey.metadata_provider;
 
     if (byKey.igdb_client_id) el("s-client-id").value = byKey.igdb_client_id;
@@ -321,6 +323,16 @@
     if (value === "" || value == null) return;
     await api("/api/settings", { method: "PUT", body: JSON.stringify({ key, value }) });
   }
+
+  el("hide-japanese").addEventListener("change", async (e) => {
+    try {
+      await saveSetting("hide_japanese", e.target.checked ? "1" : "0");
+      toast(e.target.checked ? "Japanese games hidden" : "Japanese games shown");
+      await loadPlatforms();
+    } catch (err) {
+      toast(`Failed to save: ${err.message}`);
+    }
+  });
 
   el("save-settings").addEventListener("click", async () => {
     try {

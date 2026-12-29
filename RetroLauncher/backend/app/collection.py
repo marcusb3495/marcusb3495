@@ -17,7 +17,7 @@ import requests
 
 from . import models
 from .database import DATA_DIR
-from .scanner import find_rom_files
+from .scanner import find_rom_files, is_japanese
 
 DATS_DIR = os.path.join(DATA_DIR, "dats")
 _DAT_URL = (
@@ -54,7 +54,6 @@ _NOT_RETAIL_RE = re.compile(
 )
 # GoodNES-style markers for hacks, bad dumps, translations and so on.
 _ALTERED_RE = re.compile(r"\[(?!!\])[^\]]*\]|\(Hack[^)]*\)", re.IGNORECASE)
-_JAPAN_FILE_RE = re.compile(r"\((Japan|J)\)")
 
 
 class CollectionError(Exception):
@@ -184,16 +183,19 @@ def compare(platform: models.Platform) -> dict:
             game.regions.update(_WANTED_REGIONS.intersection(release.regions))
 
     other: list[dict] = []
+    japanese_by_path: dict[str, bool] = {}  # only files identified by content
     files = find_rom_files(platform.folder_path, extensions)
     for path in files:
         filename = os.path.basename(path)
         release = _identify(path, system, by_crc)
+        if release:
+            japanese_by_path[path] = not release.wanted and is_japanese(release.name)
         if release and release.wanted:
             games[_title_key(release.title)].verified.append(filename)
         elif release:
-            kind = "japan" if "Japan" in release.regions else "other"
+            kind = "japan" if is_japanese(release.name) else "other"
             other.append({"file": filename, "kind": kind, "identified_as": release.name})
-        elif _JAPAN_FILE_RE.search(filename):
+        elif is_japanese(filename):
             other.append({"file": filename, "kind": "japan", "identified_as": None})
         else:
             stem = os.path.splitext(filename)[0]
@@ -226,5 +228,6 @@ def compare(platform: models.Platform) -> dict:
             ),
             key=lambda g: g["title"].lower(),
         ),
+        "japanese_by_path": japanese_by_path,
         "other_files": sorted(other, key=lambda o: o["file"].lower()),
     }

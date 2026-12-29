@@ -65,6 +65,10 @@ class Game(Base):
     rating = Column(Float)
     cover_path = Column(String)  # relative path under data/covers, served at /media/covers/...
 
+    # Released only in Japan. Guessed from the file name when scanned, then
+    # corrected from the file's contents by Compare Collection.
+    japanese = Column(Boolean, default=False)
+
     favorite = Column(Boolean, default=False)
     play_count = Column(Integer, default=0)
     last_played = Column(DateTime)

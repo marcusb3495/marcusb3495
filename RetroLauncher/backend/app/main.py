@@ -8,8 +8,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from . import models
-from .database import COVERS_DIR, PLATFORM_ICONS_DIR, engine
+from .database import COVERS_DIR, PLATFORM_ICONS_DIR, SessionLocal, engine
 from .routers import collection, emulators, games, gamelist_import, launch, platforms, scan, scrape, settings
+from .scanner import is_japanese
 
 models.Base.metadata.create_all(bind=engine)
 
@@ -20,11 +21,18 @@ with engine.begin() as conn:
         "ALTER TABLE platforms ADD COLUMN icon_path VARCHAR",
         "ALTER TABLE platforms ADD COLUMN browser_core VARCHAR",
         "ALTER TABLE platforms ADD COLUMN screenscraper_system_id VARCHAR",
+        "ALTER TABLE games ADD COLUMN japanese BOOLEAN",
     ):
         try:
             conn.execute(text(ddl))
         except OperationalError:
             pass  # column already exists
+
+# Games scanned before the column existed have no value yet.
+with SessionLocal() as session:
+    for game in session.query(models.Game).filter(models.Game.japanese.is_(None)):
+        game.japanese = is_japanese(re.split(r"[\\/]", game.rom_path)[-1])
+    session.commit()
 
 app = FastAPI(title="RetroLauncher")
 

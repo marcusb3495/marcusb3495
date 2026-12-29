@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..database import PLATFORM_ICONS_DIR, get_db
+from .settings import visible_games
 
 router = APIRouter(prefix="/api/platforms", tags=["platforms"])
 
@@ -16,6 +17,7 @@ _ALLOWED_ICON_EXTENSIONS = {".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif", ".
 def list_platforms(db: Session = Depends(get_db)):
     counts = dict(
         db.query(models.Game.platform_id, func.count(models.Game.id))
+        .filter(visible_games(db))
         .group_by(models.Game.platform_id)
         .all()
     )

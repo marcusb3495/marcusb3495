@@ -13,6 +13,14 @@ def compare_collection(platform_id: int, db: Session = Depends(get_db)):
     if not platform:
         raise HTTPException(status_code=404, detail="Platform not found")
     try:
-        return collection.compare(platform)
+        report = collection.compare(platform)
     except collection.CollectionError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+    # Contents are more reliable than names, so correct what the scan guessed.
+    japanese_by_path = report["japanese_by_path"]
+    for game in platform.games:
+        if game.rom_path in japanese_by_path:
+            game.japanese = japanese_by_path[game.rom_path]
+    db.commit()
+    return report
