@@ -29,6 +29,10 @@ Features:
 - **Gamepad navigation** — a 10-foot UI navigable entirely with a connected
   gamepad (via the browser Gamepad API) or keyboard arrow keys, with visible
   focus highlighting. A selects, B goes back, LB/RB switch console.
+- **Collection check** — Settings → **Compare Collection** checks a ROM folder
+  against the [No-Intro](https://no-intro.org) list of known releases (USA and
+  Europe, in English) and shows what you have, what's missing, and which files
+  are altered or Japanese. NES only so far; it never changes your files.
 - **Exit hotkey** — hold **Select + Start** for about a second to quit a game
   and return to the library (or hold **Esc** when playing in the browser).
   Settings → Controller can learn different buttons for browser games.

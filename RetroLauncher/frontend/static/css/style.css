@@ -483,3 +483,42 @@ a {
 .gamepad-indicator.connected .dot {
   background: #66bb6a;
 }
+
+/* ---------- Collection ---------- */
+
+.collection-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.collection-controls[hidden] {
+  display: none;
+}
+
+.collection-controls .search-box {
+  width: auto;
+}
+
+.collection-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 8px 12px;
+  border: 2px solid transparent;
+  border-bottom-color: var(--border);
+}
+
+.collection-row .detail {
+  color: var(--text-dim);
+  font-size: 13px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.collection-row:focus-visible,
+.collection-row.gamepad-focus {
+  outline: none;
+  border-color: var(--focus);
+}

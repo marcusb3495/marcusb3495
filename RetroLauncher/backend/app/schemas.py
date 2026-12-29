@@ -92,6 +92,29 @@ class ScanResult(BaseModel):
     total_roms_found: int
 
 
+class CollectionGame(BaseModel):
+    title: str
+    regions: list[str]
+    unlicensed: bool
+    status: str  # "have", "unverified" or "missing"
+    files: list[str]
+
+
+class CollectionFile(BaseModel):
+    file: str
+    kind: str  # "japan", "other" or "unknown"
+    identified_as: Optional[str] = None
+
+
+class CollectionReport(BaseModel):
+    platform_id: int
+    platform_name: str
+    list_version: Optional[str] = None
+    files_checked: int
+    games: list[CollectionGame]
+    other_files: list[CollectionFile]
+
+
 class GamelistImportRequest(BaseModel):
     gamelist_path: str
 

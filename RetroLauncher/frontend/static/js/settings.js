@@ -90,6 +90,7 @@
         <div>
           <button class="btn" data-nav data-action="icon">Set Icon</button>
           <button class="btn" data-nav data-action="scan">Scan</button>
+          <button class="btn" data-nav data-action="collection">Compare Collection</button>
           <button class="btn danger" data-nav data-action="delete">Delete</button>
           <input type="file" accept="image/*,.svg" data-role="icon-input" hidden />
         </div>
@@ -115,6 +116,9 @@
           screenscraper_system_id: ssSystemInput.value.trim() || null,
         })
       );
+      row.querySelector('[data-action="collection"]').addEventListener("click", () => {
+        window.location.href = `/collection.html?platform=${p.id}`;
+      });
       const gamelistInput = row.querySelector('[data-role="gamelist-input"]');
       row.querySelector('[data-action="import-gamelist"]').addEventListener("click", () =>
         importGamelist(p.id, gamelistInput.value.trim())
