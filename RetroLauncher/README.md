@@ -108,7 +108,8 @@ Then open **http://localhost:8080** in a browser on the same machine.
    platform's row in Settings, point **"Import Gamelist"** at that
    `gamelist.xml` path and click it — this reads the file directly and
    copies over descriptions, genre, developer/publisher, release date,
-   rating, and box art for every ROM it can match, with no API calls, rate
+   rating, and box art (2D or 3D, whichever RetroBat scraped; the gameplay
+   snapshot is used if a game has no box) for every ROM it can match, with no API calls, rate
    limits, or account needed. Run **Scan** first so there's something to
    match against.
 6. Back in the library, use a gamepad's D-pad + A/B, or your keyboard's arrow

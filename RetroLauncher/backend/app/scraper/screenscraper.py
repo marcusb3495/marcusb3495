@@ -11,7 +11,8 @@ _INFO_URL = f"{_API_BASE}/jeuInfos.php"
 # Preference order when a field is offered in multiple regions/languages.
 _PREFERRED_REGIONS = ("wor", "us", "eu", "jp", "ss", "fr")
 _PREFERRED_LANGS = ("en", "us")
-_BOX_ART_TYPES = ("box-2D", "box-2d", "box2D", "box-2D-back")
+# Most preferred first.
+_BOX_ART_TYPES = ("box-3D", "box-2D", "box-2d", "box2D", "box-2D-back")
 
 
 def _text_field(value: Any) -> Optional[str]:
@@ -108,14 +109,14 @@ class ScreenScraperProvider(MetadataProvider):
 
         cover_url = None
         media_list = row.get("medias") or []
-        box_media = [
-            m for m in media_list if isinstance(m, dict) and m.get("type") in _BOX_ART_TYPES
-        ]
-        chosen_media = _pick_localized(box_media, "region", _PREFERRED_REGIONS) or (
-            box_media[0] if box_media else None
-        )
-        if chosen_media:
-            cover_url = chosen_media.get("url")
+        for box_type in _BOX_ART_TYPES:
+            box_media = [
+                m for m in media_list if isinstance(m, dict) and m.get("type") == box_type
+            ]
+            chosen_media = _pick_localized(box_media, "region", _PREFERRED_REGIONS)
+            if chosen_media:
+                cover_url = chosen_media.get("url")
+                break
 
         return ScrapeCandidate(
             provider_id=str(row.get("id")),

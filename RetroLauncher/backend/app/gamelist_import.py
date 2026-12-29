@@ -9,6 +9,11 @@ from sqlalchemy.orm import Session
 from . import models
 from .database import COVERS_DIR
 
+# RetroBat/Batocera put the box art (2D or 3D, per the scraper's "box source"
+# setting) in <thumbnail>; <image> is usually a gameplay snapshot, so it's
+# only a fallback for games without a box.
+_COVER_TAGS = ("thumbnail", "image")
+
 
 def _resolve_relative(base_dir: str, raw_path: str) -> str:
     # gamelist.xml always writes forward slashes (e.g. "./Game.zip") even
@@ -99,15 +104,21 @@ def import_gamelist(db: Session, platform: models.Platform, gamelist_path: str) 
         game.release_date = _parse_release_date(text("releasedate"))
         game.rating = _parse_rating(text("rating"))
 
-        image_rel = text("image")
-        if image_rel:
+        for tag in _COVER_TAGS:
+            image_rel = text(tag)
+            if not image_rel:
+                continue
             image_path = _resolve_relative(base_dir, image_rel)
-            if os.path.isfile(image_path):
-                ext = os.path.splitext(image_path)[1] or ".jpg"
-                filename = f"{game.id}{ext}"
-                shutil.copyfile(image_path, os.path.join(COVERS_DIR, filename))
-                game.cover_path = filename
-                covers_imported += 1
+            if not os.path.isfile(image_path):
+                continue
+            ext = os.path.splitext(image_path)[1] or ".jpg"
+            # Name the copy after its source tag and mtime so replaced art gets
+            # a new URL - browsers and CDNs cache covers for hours otherwise.
+            filename = f"{game.id}-{tag}-{int(os.path.getmtime(image_path))}{ext}"
+            shutil.copyfile(image_path, os.path.join(COVERS_DIR, filename))
+            game.cover_path = filename
+            covers_imported += 1
+            break
 
     db.commit()
 
