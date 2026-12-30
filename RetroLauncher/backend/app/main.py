@@ -8,8 +8,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from . import models
-from .database import COVERS_DIR, PLATFORM_ICONS_DIR, engine
-from .routers import emulators, games, gamelist_import, launch, platforms, scan, scrape, settings
+from .database import COVERS_DIR, PLATFORM_ICONS_DIR, SessionLocal, engine
+from .routers import collection, emulators, games, gamelist_import, launch, platforms, scan, scrape, settings
+from .scanner import is_japanese
 
 models.Base.metadata.create_all(bind=engine)
 
@@ -20,11 +21,18 @@ with engine.begin() as conn:
         "ALTER TABLE platforms ADD COLUMN icon_path VARCHAR",
         "ALTER TABLE platforms ADD COLUMN browser_core VARCHAR",
         "ALTER TABLE platforms ADD COLUMN screenscraper_system_id VARCHAR",
+        "ALTER TABLE games ADD COLUMN japanese BOOLEAN",
     ):
         try:
             conn.execute(text(ddl))
         except OperationalError:
             pass  # column already exists
+
+# Games scanned before the column existed have no value yet.
+with SessionLocal() as session:
+    for game in session.query(models.Game).filter(models.Game.japanese.is_(None)):
+        game.japanese = is_japanese(re.split(r"[\\/]", game.rom_path)[-1])
+    session.commit()
 
 app = FastAPI(title="RetroLauncher")
 
@@ -32,6 +40,7 @@ app.include_router(platforms.router)
 app.include_router(emulators.router)
 app.include_router(games.router)
 app.include_router(scan.router)
+app.include_router(collection.router)
 app.include_router(gamelist_import.router)
 app.include_router(launch.router)
 app.include_router(scrape.router)
@@ -75,6 +84,11 @@ def index():
 @app.get("/settings.html")
 def settings_page():
     return _serve_page("settings.html")
+
+
+@app.get("/collection.html")
+def collection_page():
+    return _serve_page("collection.html")
 
 
 @app.get("/play.html")

@@ -21,6 +21,24 @@
       <div class="content">
 
         <div class="panel">
+          <h3>Library</h3>
+          <label><input type="checkbox" id="hide-japanese" /> Hide Japanese games</label>
+          <p class="meta">Hides Japan-only releases from the library. The files aren't touched.</p>
+        </div>
+
+        <div class="panel">
+          <h3>Controller</h3>
+          <p class="meta" id="pad-status"></p>
+          <p>Exit a browser game by holding: <strong id="exit-buttons"></strong></p>
+          <p class="meta">
+            If that doesn't work on your controller, choose the buttons yourself.
+            This is remembered for this browser on this computer.
+          </p>
+          <button class="btn primary" id="exit-learn" data-nav>Set Exit Buttons</button>
+          <button class="btn" id="exit-reset" data-nav>Reset</button>
+        </div>
+
+        <div class="panel">
           <h3>Platforms</h3>
           <div id="platform-rows"></div>
           <form id="platform-form">
@@ -153,6 +171,7 @@
 
   <div class="toast" id="toast" hidden></div>
 
+  <script src="/static/js/pads.js"></script>
   <script src="/static/js/gamepad.js"></script>
   <script src="/static/js/settings.js"></script>
 </body>

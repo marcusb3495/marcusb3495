@@ -28,7 +28,17 @@ Features:
   implementing `MetadataProvider`.
 - **Gamepad navigation** — a 10-foot UI navigable entirely with a connected
   gamepad (via the browser Gamepad API) or keyboard arrow keys, with visible
-  focus highlighting and A/B (confirm/back) mapped to launch and close.
+  focus highlighting. A selects, B goes back, LB/RB switch console.
+- **Collection check** — Settings → **Compare Collection** checks a ROM folder
+  against the [No-Intro](https://no-intro.org) list of known releases (USA and
+  Europe, in English) and shows what you have, what's missing, and which files
+  are altered or Japanese. NES and SNES so far; it never changes your files.
+- **Hide Japanese games** — on by default (Settings → Library). Uses the region
+  in the file name, corrected by file contents after a collection check.
+- **Exit hotkey** — hold **Select + Start** for about a second to quit a game
+  and return to the library (or hold **Esc** when playing in the browser).
+  Settings → Controller can learn different buttons for browser games.
+  For native emulators this works on Windows with XInput (Xbox-style) pads.
 
 ## Project layout
 
@@ -108,7 +118,8 @@ Then open **http://localhost:8080** in a browser on the same machine.
    platform's row in Settings, point **"Import Gamelist"** at that
    `gamelist.xml` path and click it — this reads the file directly and
    copies over descriptions, genre, developer/publisher, release date,
-   rating, and box art for every ROM it can match, with no API calls, rate
+   rating, and box art (2D or 3D, whichever RetroBat scraped; the gameplay
+   snapshot is used if a game has no box) for every ROM it can match, with no API calls, rate
    limits, or account needed. Run **Scan** first so there's something to
    match against.
 6. Back in the library, use a gamepad's D-pad + A/B, or your keyboard's arrow

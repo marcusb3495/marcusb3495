@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RetroLauncher · Collection</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <nav class="sidebar">
+      <h1>Retro<span>Launcher</span></h1>
+      <button class="nav-item" data-nav onclick="window.location.href='/'">← Back to Library</button>
+      <button class="nav-item" data-nav onclick="window.location.href='/settings.html'">⚙ Settings</button>
+      <div id="views"></div>
+    </nav>
+
+    <div class="main">
+      <div class="topbar">
+        <h2 id="title">Collection</h2>
+        <input class="search-box" id="search" type="text" placeholder="Search titles..." />
+      </div>
+      <div class="content">
+        <div class="panel">
+          <p id="summary">Checking your ROMs... this can take a minute.</p>
+          <div class="collection-controls" id="controls" hidden>
+            <label for="region">Region</label>
+            <select id="region" class="search-box">
+              <option value="">USA or Europe</option>
+              <option value="USA">USA</option>
+              <option value="Europe">Europe</option>
+            </select>
+            <label><input type="checkbox" id="unlicensed" /> Include unlicensed games</label>
+            <button class="btn" id="download" data-nav>Download this list</button>
+          </div>
+        </div>
+        <p class="meta" id="explain"></p>
+        <div id="rows"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/pads.js"></script>
+  <script src="/static/js/gamepad.js"></script>
+  <script src="/static/js/collection.js"></script>
+</body>
+</html>

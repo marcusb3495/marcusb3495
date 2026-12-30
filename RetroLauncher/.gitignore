@@ -3,5 +3,6 @@ __pycache__/
 .venv/
 venv/
 data/library.db
+data/dats/
 data/covers/*
 !data/covers/.gitkeep

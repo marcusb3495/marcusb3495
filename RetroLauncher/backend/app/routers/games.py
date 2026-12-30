@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..database import get_db
+from .settings import visible_games
 
 router = APIRouter(prefix="/api/games", tags=["games"])
 
@@ -17,7 +18,7 @@ def list_games(
     favorite: bool | None = None,
     db: Session = Depends(get_db),
 ):
-    query = db.query(models.Game)
+    query = db.query(models.Game).filter(visible_games(db))
     if platform_id is not None:
         query = query.filter(models.Game.platform_id == platform_id)
     if favorite is not None:

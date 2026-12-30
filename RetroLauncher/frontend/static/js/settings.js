@@ -90,6 +90,7 @@
         <div>
           <button class="btn" data-nav data-action="icon">Set Icon</button>
           <button class="btn" data-nav data-action="scan">Scan</button>
+          <button class="btn" data-nav data-action="collection">Compare Collection</button>
           <button class="btn danger" data-nav data-action="delete">Delete</button>
           <input type="file" accept="image/*,.svg" data-role="icon-input" hidden />
         </div>
@@ -115,6 +116,9 @@
           screenscraper_system_id: ssSystemInput.value.trim() || null,
         })
       );
+      row.querySelector('[data-action="collection"]').addEventListener("click", () => {
+        window.location.href = `/collection.html?platform=${p.id}`;
+      });
       const gamelistInput = row.querySelector('[data-role="gamelist-input"]');
       row.querySelector('[data-action="import-gamelist"]').addEventListener("click", () =>
         importGamelist(p.id, gamelistInput.value.trim())
@@ -299,6 +303,8 @@
     const settings = await api("/api/settings");
     const byKey = Object.fromEntries(settings.map((s) => [s.key, s.value]));
 
+    el("hide-japanese").checked = byKey.hide_japanese !== "0"; // on unless turned off
+
     if (byKey.metadata_provider) el("s-provider").value = byKey.metadata_provider;
 
     if (byKey.igdb_client_id) el("s-client-id").value = byKey.igdb_client_id;
@@ -317,6 +323,16 @@
     if (value === "" || value == null) return;
     await api("/api/settings", { method: "PUT", body: JSON.stringify({ key, value }) });
   }
+
+  el("hide-japanese").addEventListener("change", async (e) => {
+    try {
+      await saveSetting("hide_japanese", e.target.checked ? "1" : "0");
+      toast(e.target.checked ? "Japanese games hidden" : "Japanese games shown");
+      await loadPlatforms();
+    } catch (err) {
+      toast(`Failed to save: ${err.message}`);
+    }
+  });
 
   el("save-settings").addEventListener("click", async () => {
     try {
@@ -337,7 +353,81 @@
     }
   });
 
+  // ---------------- Controller ----------------
+
+  const LEARN_HOLD_MS = 1000;
+  const LEARN_TIMEOUT_MS = 15000;
+
+  function initController() {
+    const Pads = window.RetroPads;
+    const learnBtn = el("exit-learn");
+    let learning = null; // { until, released, buttons, since } while listening
+
+    const showExitButtons = () => (el("exit-buttons").textContent = Pads.exitButtons().label);
+
+    function stopLearning() {
+      learning = null;
+      window.RetroNav.paused = false;
+      learnBtn.textContent = "Set Exit Buttons";
+      showExitButtons();
+    }
+
+    function learn(pads) {
+      const now = performance.now();
+      if (now > learning.until) {
+        stopLearning();
+        toast("No buttons detected - nothing changed");
+        return;
+      }
+      const pad = pads.find((gp) => Pads.heldButtons(gp).length > 0);
+      const buttons = pad ? Pads.heldButtons(pad) : [];
+      // The press that started this has to be let go of first.
+      if (!learning.released) {
+        learning.released = !pad;
+        return;
+      }
+      if (buttons.join() !== learning.buttons.join()) {
+        learning.buttons = buttons;
+        learning.since = now;
+      } else if (buttons.length >= 2 && now - learning.since >= LEARN_HOLD_MS) {
+        Pads.setExitButtons(pad, buttons);
+        stopLearning();
+        toast(`Exit buttons set to ${Pads.exitButtons().label}`);
+      }
+    }
+
+    learnBtn.addEventListener("click", () => {
+      learning = {
+        until: performance.now() + LEARN_TIMEOUT_MS,
+        released: false,
+        buttons: [],
+        since: 0,
+      };
+      window.RetroNav.paused = true;
+      learnBtn.textContent = "Hold two or more buttons together...";
+    });
+    el("exit-reset").addEventListener("click", () => {
+      Pads.resetExitButtons();
+      stopLearning();
+    });
+
+    setInterval(() => {
+      const pads = Pads.readAll();
+      el("pad-status").textContent = pads.length
+        ? pads
+            .map((gp) => {
+              const held = Pads.heldButtons(gp);
+              return `${gp.id}: ${held.length ? Pads.describe(gp, held) : "no buttons pressed"}`;
+            })
+            .join(" | ")
+        : "No controller found - press any button on it.";
+      if (learning) learn(pads);
+    }, 50);
+    showExitButtons();
+  }
+
   function init() {
+    initController();
     window.RetroNav.onBack = () => (window.location.href = "/");
     loadPlatforms();
     loadSettings();

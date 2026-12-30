@@ -139,7 +139,81 @@
     return resp.json();
   }
 
+  // ---------------- Saving ----------------
+
+  const AUTOSAVE_MS = 30000;
+  const SAVE_TIMEOUT_MS = 3000;
+
+  // Writes the in-game (battery) save and waits until the browser has stored it.
+  function persistSave() {
+    const emulator = window.EJS_emulator;
+    if (!emulator || !emulator.started || !emulator.gameManager) return Promise.resolve();
+    return new Promise((resolve) => {
+      setTimeout(resolve, SAVE_TIMEOUT_MS); // never trap the player in the game
+      try {
+        emulator.gameManager.saveSaveFiles();
+        emulator.gameManager.FS.syncfs(false, (err) => {
+          if (err) console.warn("Could not store the save", err);
+          resolve();
+        });
+      } catch (e) {
+        console.warn("Could not write the save", e);
+        resolve();
+      }
+    });
+  }
+
+  function initSaving() {
+    setInterval(persistSave, AUTOSAVE_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) persistSave();
+    });
+    // EmulatorJS rewrites the save while the page unloads, which gets cut off
+    // half way and can erase the stored one. It skips that when not "started".
+    // Registered before EmulatorJS loads, so this runs first.
+    window.addEventListener("beforeunload", () => {
+      if (window.EJS_emulator) window.EJS_emulator.started = false;
+    });
+  }
+
+  // ---------------- Exit ----------------
+
+  const EXIT_HOLD_MS = 800; // long enough that games using the same buttons don't trip it
+
+  let exiting = false;
+
+  async function exitGame() {
+    if (exiting) return;
+    exiting = true;
+    await persistSave();
+    window.location.href = "/";
+  }
+
+  function initExitHotkey() {
+    document.getElementById("exit-hint").textContent =
+      `Hold ${window.RetroPads.exitButtons().label} (or Esc) to exit`;
+
+    let escHeld = false;
+    let heldSince = null;
+    // Capture phase, so the emulator can't swallow the key first.
+    window.addEventListener("keydown", (e) => e.key === "Escape" && (escHeld = true), true);
+    window.addEventListener("keyup", (e) => e.key === "Escape" && (escHeld = false), true);
+    window.addEventListener("blur", () => (escHeld = false));
+
+    // A timer rather than requestAnimationFrame: a busy emulator can starve frames.
+    setInterval(() => {
+      const combo = document.hasFocus() && window.RetroPads.exitHeld();
+      if (!combo && !escHeld) heldSince = null;
+      else if (heldSince === null) heldSince = performance.now();
+      else if (performance.now() - heldSince >= EXIT_HOLD_MS) exitGame();
+    }, 50);
+  }
+
   async function init() {
+    initSaving();
+    initExitHotkey();
+    window.RetroPads.renumberForEmulator();
+    document.getElementById("play-back").addEventListener("click", exitGame);
     const logError = initErrorLog();
     instrumentNetwork(logError);
 
