@@ -10,7 +10,7 @@ import time
 import zipfile
 import zlib
 from dataclasses import dataclass, field
-from typing import Iterator, Optional
+from typing import Callable, Iterator, Optional
 from urllib.parse import quote
 
 import requests
@@ -29,27 +29,46 @@ _DAT_MAX_AGE_SECONDS = 30 * 24 * 3600
 @dataclass(frozen=True)
 class System:
     dat_name: str
-    # Emulator header to skip: No-Intro lists dumps with and without it, and
-    # headers often differ between copies of the same game.
-    header_magic: bytes
-    header_size: int
+    # ROM extensions that only this system uses.
+    extensions: frozenset[str]
+    # Size of the header in front of the game data, 0 if there is none. Headers
+    # differ between copies of the same game, so files are matched without it too.
+    header_size: Callable[[bytes], int]
 
 
-# Keyed by a ROM extension that only this system uses.
+# Keyed by EmulatorJS core, which identifies platforms that only list .zip.
 _SYSTEMS = {
-    ".nes": System("Nintendo - Nintendo Entertainment System", b"NES\x1a", 16),
+    "nes": System(
+        "Nintendo - Nintendo Entertainment System",
+        frozenset({".nes", ".unh"}),
+        lambda data: 16 if data.startswith(b"NES\x1a") else 0,
+    ),
+    "snes": System(
+        "Nintendo - Super Nintendo Entertainment System",
+        frozenset({".sfc", ".smc", ".swc", ".fig"}),
+        # Left by old cartridge copiers; the games themselves are whole KiBs.
+        lambda data: 512 if len(data) % 1024 == 512 else 0,
+    ),
 }
+
+
+def _system_for(platform: models.Platform, extensions: list[str]) -> Optional[System]:
+    for system in _SYSTEMS.values():
+        if system.extensions.intersection(extensions):
+            return system
+    return _SYSTEMS.get(platform.browser_core or "")
 
 _WANTED_REGIONS = {"USA", "Europe", "United Kingdom", "World"}
 _LANGUAGES_RE = re.compile(r"[A-Z][a-z](-[A-Z]{2})?(,[A-Z][a-z](-[A-Z]{2})?)*")
 _TAG_RE = re.compile(r"\(([^)]*)\)")
 # Never sold as a cartridge at the time.
 _NOT_RETAIL_RE = re.compile(
-    r"Aftermarket|Proto|Beta|Demo|Sample|Pirate|Program|Hack|Promo|Test|Kiosk|Competition|"
+    r"Aftermarket|Proto|Beta|Demo|Sample|Pirate|Program|Hack|Promo|Test|Kiosk|Competition|Enhancement Chip|"
     # Modern re-releases of games already listed under their original entry.
     r"Virtual Console|Evercade|Collect|Museum|e-Reader|Animal Crossing|Retro-Bit|Limited Run|"
     r"Switch|Steam|Digital|iam8bit|Capcom Town|Capcom Classics|Classic Mini|Disney Classic|"
-    r"Anthology|Anniversary|Piko|Broke Studio|Red Art|QUByte|Toaplan|Pixel Heart|Star Fox",
+    r"Anthology|Anniversary|Piko|Broke Studio|Red Art|QUByte|Toaplan|Pixel Heart|Star Fox|"
+    r"Strictly Limited|Ratalaika|Retro Room",
     re.IGNORECASE,
 )
 # GoodNES-style markers for hacks, bad dumps, translations and so on.
@@ -148,8 +167,9 @@ def _identify(path: str, system: System, by_crc: dict[int, Release]) -> Optional
     try:
         for data in _rom_images(path):
             candidates = [data]
-            if data.startswith(system.header_magic):
-                candidates.append(data[system.header_size :])
+            header_size = system.header_size(data)
+            if header_size:
+                candidates.append(data[header_size:])
             for candidate in candidates:
                 release = by_crc.get(zlib.crc32(candidate))
                 if release:
@@ -161,10 +181,10 @@ def _identify(path: str, system: System, by_crc: dict[int, Release]) -> Optional
 
 def compare(platform: models.Platform) -> dict:
     extensions = [e.strip().lower() for e in platform.extensions.split(",") if e.strip()]
-    system = next((_SYSTEMS[e] for e in extensions if e in _SYSTEMS), None)
+    system = _system_for(platform, extensions)
     if not system:
         raise CollectionError(
-            f"Comparing isn't available for {platform.name} yet - only NES (.nes) so far."
+            f"Comparing isn't available for {platform.name} yet - only NES and SNES so far."
         )
     if not os.path.isdir(platform.folder_path):
         raise CollectionError(f"ROM folder not found: {platform.folder_path}")
